@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pokemon屬性相剋輪盤</title>
+  <link rel="preconnect" href="https://api.fontshare.com" />
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&f[]=general-sans@500,600,700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --text-xs: clamp(0.75rem, 0.72rem + 0.2vw, 0.875rem);
+      --text-sm: clamp(0.875rem, 0.84rem + 0.28vw, 1rem);
+      --text-base: clamp(1rem, 0.97rem + 0.24vw, 1.125rem);
+      --text-lg: clamp(1.125rem, 1rem + 0.7vw, 1.45rem);
+      --text-xl: clamp(1.5rem, 1.15rem + 1.1vw, 2.15rem);
+      --space-1: .25rem; --space-2: .5rem; --space-3: .75rem; --space-4: 1rem;
+      --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem; --space-10: 2.5rem;
+      --space-12: 3rem; --space-16: 4rem;
+      --radius-sm: .375rem; --radius-md: .75rem; --radius-lg: 1rem;
+      --radius-xl: 1.25rem; --radius-full: 9999px;
+      --transition: 220ms cubic-bezier(0.16, 1, 0.3, 1);
+      --font-display: 'General Sans', 'Satoshi', sans-serif;
+      --font-body: 'Satoshi', 'Noto Sans TC', sans-serif;
+
+      --color-bg: #060b14;
+      --color-surface: rgba(10, 18, 30, 0.78);
+      --color-surface-2: rgba(16, 27, 46, 0.9);
+      --color-surface-offset: rgba(21, 35, 59, 0.92);
+      --color-border: rgba(160, 188, 255, 0.16);
+      --color-text: #f3f7ff;
+      --color-text-muted: #aab9d3;
+      --color-text-faint: #6d7b93;
+      --panel-glow: rgba(71, 134, 255, 0.2);
+      --orbit-stroke: rgba(125, 163, 255, 0.16);
+      --selected-color: #4ea3e9;
+      --selected-rgb: 78,163,233;
+      --wheel-size: min(78vw, 490px);
+      --shadow-panel: 0 24px 90px rgba(0, 0, 0, 0.42);
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      -webkit-text-size-adjust: none;
+      text-size-adjust: none;
+      scroll-behavior: smooth;
+      background: var(--color-bg);
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      color: var(--color-text);
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      background:
+        radial-gradient(circle at 20% 20%, rgba(var(--selected-rgb), 0.12), transparent 26%),
+        radial-gradient(circle at 80% 10%, rgba(109, 76, 255, 0.12), transparent 24%),
+        radial-gradient(circle at 50% 90%, rgba(0, 220, 200, 0.08), transparent 30%),
+        linear-gradient(180deg, #08101c 0%, #060b14 42%, #050811 100%);
+      background-attachment: fixed;
+      line-height: 1.6;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: radial-gradient(circle at center, black 40%, transparent 88%);
+      opacity: .24;
+    }
+
+    button {
+      font: inherit;
+      border: 0;
+      background: none;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: var(--space-2);
+      z-index: 50;
+      padding: var(--space-2) var(--space-4);
+      border-radius: var(--radius-full);
+      background: #fff;
+      color: #111;
+    }
+    .skip-link:focus { left: var(--space-3); }
+
+    .app {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: var(--space-6);
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-6);
+      align-items: start;
+    }
+
+    .glass-panel {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      border-radius: 28px;
+      background: linear-gradient(180deg, rgba(11, 19, 33, 0.82), rgba(7, 12, 23, 0.96));
+      border: 1px solid var(--color-border);
+      box-shadow: var(--shadow-panel);
+    }
+
+    .glass-panel::before {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      z-index: -1;
+      border-radius: inherit;
+      background: radial-gradient(circle at top, rgba(var(--selected-rgb), .22), transparent 38%);
+      opacity: .85;
+      transition: opacity var(--transition), background var(--transition);
+    }
+
+    .wheel-panel {
+      padding: clamp(var(--space-5), 3vw, var(--space-8));
+      min-height: 760px;
+    }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: var(--space-4);
+      margin-bottom: var(--space-5);
+    }
+
+    .section-head h3 {
+      margin: 0;
+      font-size: var(--text-xl);
+      font-family: var(--font-display);
+    }
+
+    .current-readout {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: .55rem .9rem;
+      border-radius: var(--radius-full);
+      border: 1px solid rgba(var(--selected-rgb), .42);
+      background: rgba(var(--selected-rgb), .14);
+      color: white;
+      box-shadow: 0 0 24px rgba(var(--selected-rgb), .18);
+    }
+
+    .wheel-stage {
+      position: relative;
+      min-height: 620px;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      border-radius: 28px;
+      background:
+        radial-gradient(circle at center, rgba(var(--selected-rgb), .08), transparent 24%),
+        radial-gradient(circle at center, rgba(255,255,255,.03) 0 1px, transparent 1px 100%);
+      background-size: auto, 18px 18px;
+      border: 1px solid rgba(255,255,255,.06);
+    }
+
+    .wheel-core-glow,
+    .wheel-core-glow::before,
+    .wheel-core-glow::after {
+      position: absolute;
+      inset: 50%;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      pointer-events: none;
+      content: "";
+    }
+
+    .wheel-core-glow {
+      width: 240px;
+      height: 240px;
+      background:
+        radial-gradient(circle, rgba(var(--selected-rgb), .22) 0%,
+        rgba(var(--selected-rgb), .04) 48%, transparent 70%);
+      filter: blur(8px);
+      animation: pulseCore 4.8s ease-in-out infinite;
+    }
+
+    .wheel-core-glow::before {
+      width: 380px;
+      height: 380px;
+      border: 1px solid rgba(var(--selected-rgb), .18);
+      box-shadow: 0 0 36px rgba(var(--selected-rgb), .15);
+    }
+
+    .wheel-core-glow::after {
+      width: 520px;
+      height: 520px;
+      border: 1px dashed rgba(173, 200, 255, .12);
+      animation: spinSlow 18s linear infinite;
+    }
+
+    .wheel {
+      position: relative;
+      width: var(--wheel-size);
+      aspect-ratio: 1;
+      max-width: 100%;
+      filter: drop-shadow(0 0 26px rgba(var(--selected-rgb), .12));
+    }
+
+    /* 1. 外圈深色圓環縮到接近屬性球半徑，減少遮住中間 */
+    .orbit,
+    .orbit::before,
+    .orbit::after {
+      position: absolute;
+      inset: 50%;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      pointer-events: none;
+      content: "";
+    }
+
+    .orbit {
+      width: 96%;
+      height: 96%;
+      border: 1px solid var(--orbit-stroke);
+    }
+
+    .orbit::before {
+      width: 86%;
+      height: 86%;
+      border: 1px solid rgba(150, 182, 255, .12);
+    }
+
+    .orbit::after {
+      width: 72%;
+      height: 72%;
+      border: 1px solid rgba(150, 182, 255, .08);
+    }
+
+    /* 中央圓固定大小，四象限固定不隨內容伸縮 */
+    .wheel-center {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: min(84.7%, 394px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      background:
+        radial-gradient(circle at 30% 30%, rgba(255,255,255,.16),
+        rgba(18,28,48,.88) 54%, rgba(6,10,18,.98) 100%);
+      border: 1px solid rgba(var(--selected-rgb), .38);
+      box-shadow:
+        inset 0 0 26px rgba(var(--selected-rgb), .22),
+        0 0 42px rgba(var(--selected-rgb), .18);
+      padding: .6rem;
+      overflow: hidden;
+      z-index: 1;
+    }
+
+    .quadrant-grid-circular {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .quadrant-section {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.27rem;
+    }
+
+    .quadrant-section h4 {
+      margin: 0;
+      font-size: 0.82rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--color-text-muted);
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .quadrant-section .chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.17rem;
+      max-width: 156px;
+    }
+
+    /* 上方 */
+    .quadrant-top {
+      top: 8%;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    /* 右方 */
+    .quadrant-right {
+      right: 8%;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+
+    /* 下方 */
+    .quadrant-bottom {
+      bottom: 8%;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    /* 左方 */
+    .quadrant-left {
+      left: 8%;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+
+
+    /* 限制左方和右方每行最多 4 個屬性 */
+    .quadrant-left .chips,
+    .quadrant-right .chips {
+      max-width: 122px;
+    }
+
+    .quadrant-section .chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.2rem 0.41rem;
+      font-size: 1.02rem;
+      margin: 0;
+      width: auto;
+      min-width: fit-content;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    
+
+    
+
+    
+
+    
+
+    /* 3. 象限內 chip 改成小膠囊，剛好包住屬性文字 */
+    
+
+    .quadrant-grid::before,
+    
+
+    
+
+    
+
+    .type-node {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 59px;
+      height: 59px;
+      margin-left: -30px;
+      margin-top: -30px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: #0d1220;
+      font-weight: 900;
+      letter-spacing: .02em;
+      border: 1px solid rgba(255,255,255,.18);
+      box-shadow:
+        0 0 0 1px rgba(255,255,255,.04) inset,
+        0 0 22px rgba(0,0,0,.24);
+      transition:
+        transform var(--transition),
+        box-shadow var(--transition),
+        filter var(--transition),
+        border-color var(--transition);
+      will-change: transform;
+      z-index: 2;
+    }
+
+    .type-node span {
+      pointer-events: none;
+      font-size: var(--text-sm);
+    }
+
+    .type-node::after {
+      content: "";
+      position: absolute;
+      inset: -8px;
+      border-radius: 50%;
+      border: 1px solid transparent;
+      opacity: 0;
+      transition:
+        opacity var(--transition),
+        border-color var(--transition),
+        transform var(--transition);
+      transform: scale(.88);
+    }
+
+    .type-node:hover,
+    .type-node:focus-visible {
+      filter: brightness(1.06) saturate(1.08);
+      box-shadow:
+        0 0 0 1px rgba(255,255,255,.12) inset,
+        0 0 26px rgba(var(--node-rgb), .42),
+        0 0 54px rgba(var(--node-rgb), .18);
+      transform: translate(var(--tx), var(--ty)) scale(1.11);
+    }
+
+    .type-node:hover::after,
+    .type-node:focus-visible::after {
+      opacity: 1;
+      border-color: rgba(var(--node-rgb), .42);
+      transform: scale(1);
+    }
+
+    .type-node.active {
+      z-index: 3;
+      box-shadow:
+        0 0 0 2px rgba(255,255,255,.16) inset,
+        0 0 24px rgba(var(--node-rgb), .55),
+        0 0 70px rgba(var(--node-rgb), .3);
+    }
+
+    .type-node.active::after {
+      opacity: 1;
+      border-color: rgba(var(--node-rgb), .55);
+      transform: scale(1.08);
+      box-shadow: 0 0 24px rgba(var(--node-rgb), .34);
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .65rem;
+    }
+
+    .chip {
+      padding: .68rem .95rem;
+      border-radius: var(--radius-full);
+      font-size: var(--text-sm);
+      font-weight: 700;
+      border: 1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.05);
+      backdrop-filter: blur(10px);
+      color: var(--color-text);
+    }
+
+    .chip.adv {
+      background: linear-gradient(180deg,
+        rgba(76, 224, 141, .2),
+        rgba(42, 96, 74, .24));
+    }
+
+    .chip.dis {
+      background: linear-gradient(180deg,
+        rgba(255, 102, 122, .2),
+        rgba(97, 37, 52, .24));
+    }
+
+    .chip.note {
+      background: linear-gradient(180deg,
+        rgba(255,255,255,.08),
+        rgba(255,255,255,.04));
+      color: var(--color-text-muted);
+    }
+
+    @keyframes pulseCore {
+      0%, 100% {
+        transform: translate(-50%, -50%) scale(1);
+        opacity: .86;
+      }
+      50% {
+        transform: translate(-50%, -50%) scale(1.08);
+        opacity: 1;
+      }
+    }
+
+    @keyframes spinSlow {
+      from { transform: translate(-50%, -50%) rotate(0deg); }
+      to   { transform: translate(-50%, -50%) rotate(360deg); }
+    }
+
+    @media (max-width: 1120px) {
+      .wheel-panel { min-height: auto; }
+    }
+
+    @media (max-width: 768px) {
+      .app { padding: var(--space-4); }
+      .wheel-stage { min-height: 520px; }
+      .type-node {
+        width: 38px;
+        height: 38px;
+        margin-left: -19px;
+        margin-top: -19px;
+      }
+      .type-node span { font-size: .53rem; }
+      .wheel-center { width: min(87.12%, 288px); }
+      
+
+    @media (max-width: 520px) {
+      :root { --wheel-size: min(94vw, 292px); }
+      .wheel-stage { min-height: 440px; }
+      .type-node {
+        width: 38px;
+        height: 38px;
+        margin-left: -19px;
+        margin-top: -19px;
+      }
+
+    .quadrant-grid-circular {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .quadrant-section {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.27rem;
+    }
+
+    .quadrant-section h4 {
+      margin: 0;
+      font-size: 0.82rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--color-text-muted);
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .quadrant-section .chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.17rem;
+      max-width: 156px;
+    }
+
+    /* 上方 */
+    .quadrant-top {
+      top: 8%;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    /* 右方 */
+    .quadrant-right {
+      right: 8%;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+
+    /* 下方 */
+    .quadrant-bottom {
+      bottom: 8%;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    /* 左方 */
+    .quadrant-left {
+      left: 8%;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+
+
+    /* 限制左方和右方每行最多 4 個屬性 */
+    .quadrant-left .chips,
+    .quadrant-right .chips {
+      max-width: 122px;
+    }
+
+    .quadrant-section .chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.2rem 0.41rem;
+      font-size: 1.02rem;
+      margin: 0;
+      width: auto;
+      min-width: fit-content;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+      .type-node span { font-size: .49rem; }
+      .wheel-center { width: min(89.54%, 214px); }
+    }
+
+    .quadrant-grid-circular {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .quadrant-section {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.27rem;
+    }
+
+    .quadrant-section h4 {
+      margin: 0;
+      font-size: 0.82rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--color-text-muted);
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .quadrant-section .chips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.17rem;
+      max-width: 156px;
+    }
+
+    /* 上方 */
+    .quadrant-top {
+      top: 8%;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    /* 右方 */
+    .quadrant-right {
+      right: 8%;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+
+    /* 下方 */
+    .quadrant-bottom {
+      bottom: 8%;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    /* 左方 */
+    .quadrant-left {
+      left: 8%;
+      top: 50%;
+      transform: translateY(-50%);
+    }
+
+
+    /* 限制左方和右方每行最多 4 個屬性 */
+    .quadrant-left .chips,
+    .quadrant-right .chips {
+      max-width: 122px;
+    }
+
+    .quadrant-section .chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.2rem 0.41rem;
+      font-size: 1.02rem;
+      margin: 0;
+      width: auto;
+      min-width: fit-content;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
+      html { scroll-behavior: auto; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要內容</a>
+  <div class="app">
+    <main id="main">
+      <section class="main-grid">
+        <section class="glass-panel wheel-panel" aria-labelledby="wheel-title">
+          <div class="section-head">
+            <div>
+              <h3 id="wheel-title">環形屬性輪盤</h3>
+            </div>
+            <div class="current-readout">
+              <span>已選取</span>
+              <strong id="readoutName">一般</strong>
+            </div>
+          </div>
+          <div class="wheel-stage">
+            <div class="wheel-core-glow" aria-hidden="true"></div>
+            <div class="wheel" id="wheel">
+              <div class="orbit" aria-hidden="true"></div>
+
+              <div class="wheel-center" aria-label="屬性相剋詳細資訊">
+                                <div class="quadrant-grid-circular">
+                  <!-- 上方：攻擊強化 -->
+                  <div class="quadrant-section quadrant-top">
+                    <h4>攻擊強化</h4>
+                    <div class="chips" id="attackStrong"></div>
+                  </div>
+
+                  <!-- 右方：受擊被剋 -->
+                  <div class="quadrant-section quadrant-right">
+                    <h4>受擊被剋</h4>
+                    <div class="chips" id="defenseWeak"></div>
+                  </div>
+
+                  <!-- 下方：受擊防禦 -->
+                  <div class="quadrant-section quadrant-bottom">
+                    <h4>受擊防禦</h4>
+                    <div class="chips" id="defenseStrong"></div>
+                  </div>
+
+                  <!-- 左方：攻擊弱化 -->
+                  <div class="quadrant-section quadrant-left">
+                    <h4>攻擊弱化</h4>
+                    <div class="chips" id="attackWeak"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+              </div>
+
+            </div>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const types = ['一般','格鬥','飛行','毒','地面','岩石','蟲','幽靈','鋼','火','水','草','電','超能','冰','龍','惡','妖精'];
+    const typeColors = {
+      '一般':'#b8b0a6','格鬥':'#d78663','飛行':'#8eb7ff','毒':'#b386d8','地面':'#d6ba6a','岩石':'#d5af4a','蟲':'#c3c84d','幽靈':'#7f8ec8',
+      '鋼':'#b7c0d2','火':'#f46d5f','水':'#4ea3e9','草':'#9ecb63','電':'#f4d74e','超能':'#f28ec5','冰':'#93dced','龍':'#7162de','惡':'#8a7566','妖精':'#f3a8d7'
+    };
+    const chart = {
+      '一般': {'一般':1,'格鬥':1,'飛行':1,'毒':1,'地面':1,'岩石':0.8,'蟲':1,'幽靈':0.8,'鋼':0.8,'火':1,'水':1,'草':1,'電':1,'超能':1,'冰':1,'龍':1,'惡':1,'妖精':1},
+      '格鬥': {'一般':1.25,'格鬥':1,'飛行':0.8,'毒':0.8,'地面':1,'岩石':1.25,'蟲':0.8,'幽靈':0.8,'鋼':1.25,'火':1,'水':1,'草':1,'電':1,'超能':0.8,'冰':1.25,'龍':1,'惡':1.25,'妖精':0.8},
+      '飛行': {'一般':1,'格鬥':1.25,'飛行':1,'毒':1,'地面':1,'岩石':0.8,'蟲':1.25,'幽靈':1,'鋼':0.8,'火':1,'水':1,'草':1.25,'電':0.8,'超能':1,'冰':1,'龍':1,'惡':1,'妖精':1},
+      '毒': {'一般':1,'格鬥':1,'飛行':1,'毒':0.8,'地面':0.8,'岩石':0.8,'蟲':1,'幽靈':0.8,'鋼':0.8,'火':1,'水':1,'草':1.25,'電':1,'超能':1,'冰':1,'龍':1,'惡':1,'妖精':1.25},
+      '地面': {'一般':1,'格鬥':1,'飛行':0.8,'毒':1.25,'地面':1,'岩石':1.25,'蟲':0.8,'幽靈':1,'鋼':1.25,'火':1.25,'水':1,'草':0.8,'電':1.25,'超能':1,'冰':1,'龍':1,'惡':1,'妖精':1},
+      '岩石': {'一般':1,'格鬥':0.8,'飛行':1.25,'毒':1,'地面':0.8,'岩石':1,'蟲':1.25,'幽靈':1,'鋼':0.8,'火':1.25,'水':1,'草':1,'電':1,'超能':1,'冰':1.25,'龍':1,'惡':1,'妖精':1},
+      '蟲': {'一般':1,'格鬥':0.8,'飛行':0.8,'毒':0.8,'地面':1,'岩石':1,'蟲':1,'幽靈':0.8,'鋼':0.8,'火':0.8,'水':1,'草':1.25,'電':1,'超能':1.25,'冰':1,'龍':1,'惡':1.25,'妖精':0.8},
+      '幽靈': {'一般':0.8,'格鬥':1,'飛行':1,'毒':1,'地面':1,'岩石':1,'蟲':1,'幽靈':1.25,'鋼':1,'火':1,'水':1,'草':1,'電':1,'超能':1.25,'冰':1,'龍':1,'惡':0.8,'妖精':1},
+      '鋼': {'一般':1,'格鬥':1,'飛行':1,'毒':1,'地面':1,'岩石':1.25,'蟲':1,'幽靈':1,'鋼':0.8,'火':0.8,'水':0.8,'草':1,'電':0.8,'超能':1,'冰':1.25,'龍':1,'惡':1,'妖精':1.25},
+      '火': {'一般':1,'格鬥':1,'飛行':1,'毒':1,'地面':1,'岩石':0.8,'蟲':1.25,'幽靈':1,'鋼':1.25,'火':0.8,'水':0.8,'草':1.25,'電':1,'超能':1,'冰':1.25,'龍':0.8,'惡':1,'妖精':1},
+      '水': {'一般':1,'格鬥':1,'飛行':1,'毒':1,'地面':1.25,'岩石':1.25,'蟲':1,'幽靈':1,'鋼':1,'火':1.25,'水':0.8,'草':0.8,'電':1,'超能':1,'冰':1,'龍':0.8,'惡':1,'妖精':1},
+      '草': {'一般':1,'格鬥':1,'飛行':0.8,'毒':0.8,'地面':1.25,'岩石':1.25,'蟲':0.8,'幽靈':1,'鋼':0.8,'火':0.8,'水':1.25,'草':0.8,'電':1,'超能':1,'冰':1,'龍':0.8,'惡':1,'妖精':1},
+      '電': {'一般':1,'格鬥':1,'飛行':1.25,'毒':1,'地面':0.8,'岩石':1,'蟲':1,'幽靈':1,'鋼':1,'火':1,'水':1.25,'草':0.8,'電':0.8,'超能':1,'冰':1,'龍':0.8,'惡':1,'妖精':1},
+      '超能': {'一般':1,'格鬥':1.25,'飛行':1,'毒':1.25,'地面':1,'岩石':1,'蟲':1,'幽靈':1,'鋼':0.8,'火':1,'水':1,'草':1,'電':1,'超能':0.8,'冰':1,'龍':1,'惡':0.8,'妖精':1},
+      '冰': {'一般':1,'格鬥':1,'飛行':1.25,'毒':1,'地面':1.25,'岩石':1,'蟲':1,'幽靈':1,'鋼':0.8,'火':0.8,'水':0.8,'草':1.25,'電':1,'超能':1,'冰':0.8,'龍':1.25,'惡':1,'妖精':1},
+      '龍': {'一般':1,'格鬥':1,'飛行':1,'毒':1,'地面':1,'岩石':1,'蟲':1,'幽靈':1,'鋼':0.8,'火':1,'水':1,'草':1,'電':1,'超能':1,'冰':1,'龍':1.25,'惡':1,'妖精':0.8},
+      '惡': {'一般':1,'格鬥':0.8,'飛行':1,'毒':1,'地面':1,'岩石':1,'蟲':1,'幽靈':1.25,'鋼':1,'火':1,'水':1,'草':1,'電':1,'超能':1.25,'冰':1,'龍':1,'惡':0.8,'妖精':0.8},
+      '妖精': {'一般':1,'格鬥':1.25,'飛行':1,'毒':0.8,'地面':1,'岩石':1,'蟲':1,'幽靈':1,'鋼':0.8,'火':0.8,'水':1,'草':1,'電':1,'超能':1,'冰':1,'龍':1.25,'惡':1.25,'妖精':1}
+    };
+
+    const wheel = document.getElementById('wheel');
+    const readoutName = document.getElementById('readoutName');
+    const attackStrong = document.getElementById('attackStrong');
+    const attackWeak = document.getElementById('attackWeak');
+    const defenseWeak = document.getElementById('defenseWeak');
+    const defenseStrong = document.getElementById('defenseStrong');
+    let currentType = '一般';
+
+    function hexToRgb(hex) {
+      const value = hex.replace('#', '');
+      const bigint = parseInt(value, 16);
+      return `${(bigint >> 16) & 255}, ${(bigint >> 8) & 255}, ${bigint & 255}`;
+    }
+
+    function makeChip(text, className='note') {
+      const el = document.createElement('span');
+      el.className = `chip ${className}`;
+      el.textContent = text;
+      return el;
+    }
+
+    function populate(container, items, className, emptyText) {
+      container.innerHTML = '';
+      if (!items.length) {
+        return;
+      }
+      items.forEach(item => container.appendChild(makeChip(item, className)));
+    }
+
+    function buildWheel() {
+      const total = types.length;
+      const radiusPx = window.innerWidth <= 520 ? 190
+        : window.innerWidth <= 768 ? 256
+        : 351;
+      types.forEach((type, index) => {
+        const angle = (Math.PI * 2 * index / total) - Math.PI / 2;
+        const x = Math.cos(angle) * radiusPx;
+        const y = Math.sin(angle) * radiusPx;
+        const rgb = hexToRgb(typeColors[type]);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'type-node';
+        button.dataset.type = type;
+        button.setAttribute('aria-label', `選擇${type}屬性`);
+        button.style.setProperty('--tx', `${x}%`);
+        button.style.setProperty('--ty', `${y}%`);
+        button.style.setProperty('--node-rgb', rgb);
+        button.dataset.tx = `${x}%`;
+        button.dataset.ty = `${y}%`;
+        button.style.transform = `translate(${x}%, ${y}%)`;
+        button.style.background =
+          `radial-gradient(circle at 30% 28%, rgba(255,255,255,.55), ${typeColors[type]} 36%, color-mix(in oklab, ${typeColors[type]} 72%, #111827 28%) 100%)`;
+        button.innerHTML = `<span>${type}</span>`;
+        button.addEventListener('click', () => selectType(type));
+        wheel.appendChild(button);
+      });
+    }
+
+    function selectType(type) {
+      currentType = type;
+      const color = typeColors[type];
+      const rgb = hexToRgb(color);
+      document.documentElement.style.setProperty('--selected-color', color);
+      document.documentElement.style.setProperty('--selected-rgb', rgb);
+      readoutName.textContent = type;
+
+      const attackGoodList =
+        types.filter(target => chart[type][target] > 1);
+      const attackBadList =
+        types.filter(target => chart[type][target] < 1);
+      const defenseWeakList =
+        types.filter(attacker => chart[attacker][type] > 1);
+      const defenseStrongList =
+        types.filter(attacker => chart[attacker][type] < 1);
+
+      populate(attackStrong, attackGoodList, 'adv', '沒有特別剋制對象');
+      populate(attackWeak, attackBadList, 'dis', '沒有明顯不利對象');
+      populate(defenseWeak, defenseWeakList, 'dis', '沒有特別怕的屬性');
+      populate(defenseStrong, defenseStrongList, 'adv', '沒有特別抗性的屬性');
+
+      document.querySelectorAll('.type-node').forEach(node => {
+        const isActive = node.dataset.type === type;
+        node.classList.toggle('active', isActive);
+        if (isActive) {
+          node.style.transform = `translate(${node.dataset.tx}, ${node.dataset.ty}) scale(1.1)`;
+        } else {
+          node.style.transform = `translate(${node.dataset.tx}, ${node.dataset.ty})`;
+        }
+      });
+    }
+
+    buildWheel();
+    selectType(currentType);
+  </script>
+</body>
+</html>
